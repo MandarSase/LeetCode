@@ -8,7 +8,6 @@ public:
         }
         sort(a.begin(), a.end());
          long long ans;
-
         return  ans = a[n-2] * a[n-1] * 100000LL;
     }
 };
