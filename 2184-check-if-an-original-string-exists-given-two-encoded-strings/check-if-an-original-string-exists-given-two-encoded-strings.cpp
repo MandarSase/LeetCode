@@ -1,58 +1,142 @@
 class Solution {
- public:
-  bool possiblyEquals(string s1, string s2) {
-    vector<vector<unordered_map<int, bool>>> mem(
-        s1.length() + 1, vector<unordered_map<int, bool>>(s2.length() + 1));
-    return f(s1, s2, 0, 0, 0, mem);
-  }
+    int n, m, offset, width;
+    vector<int8_t> dp;
+    string a, b;
 
- private:
-  bool f(const string& s1, const string& s2, int i, int j, int paddingDiff,
-         vector<vector<unordered_map<int, bool>>>& mem) {
-    if (const auto it = mem[i][j].find(paddingDiff); it != mem[i][j].cend())
-      return it->second;
-    if (i == s1.length() && j == s2.length())
-      return paddingDiff == 0;
-    if (i < s1.length() && isdigit(s1[i])) {
-      const int nextLetterIndex = getNextLetterIndex(s1, i);
-      for (const int num : getNums(s1.substr(i, nextLetterIndex - i)))
-        if (f(s1, s2, nextLetterIndex, j, paddingDiff + num, mem))
-          return true;
-    } else if (j < s2.length() && isdigit(s2[j])) {
-      const int nextLetterIndex = getNextLetterIndex(s2, j);
-      for (const int num : getNums(s2.substr(j, nextLetterIndex - j)))
-        if (f(s1, s2, i, nextLetterIndex, paddingDiff - num, mem))
-          return true;
-    } else if (paddingDiff > 0) {
-      if (j < s2.length())
-        return f(s1, s2, i, j + 1, paddingDiff - 1, mem);
-    } else if (paddingDiff < 0) {
-      if (i < s1.length())
-        return f(s1, s2, i + 1, j, paddingDiff + 1, mem);
-    } else {  
-      if (i < s1.length() && j < s2.length() && s1[i] == s2[j])
-        return f(s1, s2, i + 1, j + 1, 0, mem);
+    int getNext(const string& s, int i) {
+        while(i < (int)s.size() && isdigit(s[i]))
+            i++;
+        return i;
     }
-    return mem[i][j][paddingDiff] = false;
-  }
 
-  int getNextLetterIndex(const string& s, int i) {
-    int j = i;
-    while (i < s.length() && isdigit(s[j]))
-      ++j;
-    return j;
-  }
+    int getNums(const string& s, int i, int j, int nums[]) {
+        int len = j - i;
+        int x = 0;
 
-  vector<int> getNums(const string& s) {
-    vector<int> nums{stoi(s)};
-    if (s.length() == 2) {
-      nums.push_back(stoi(s.substr(0, 1)) + stoi(s.substr(1, 1)));
-    } else if (s.length() == 3) {
-      nums.push_back(stoi(s.substr(0, 1)) + stoi(s.substr(1, 2)));
-      nums.push_back(stoi(s.substr(0, 2)) + stoi(s.substr(2, 1)));
-      nums.push_back(stoi(s.substr(0, 1)) + stoi(s.substr(1, 1)) +
-                     stoi(s.substr(2, 1)));
+        for(int k = i; k < j; k++)
+            x = x * 10 + (s[k] - '0');
+
+        int cnt = 0;
+        nums[cnt++] = x;
+
+        if(len == 2) {
+            nums[cnt++] = (s[i] - '0') + (s[i+1] - '0');
+        }
+        else if(len == 3) {
+            nums[cnt++] = (s[i] - '0') +
+                          (s[i+1] - '0') * 10 +
+                          (s[i+2] - '0');
+
+            nums[cnt++] = (s[i] - '0') * 10 +
+                          (s[i+1] - '0') +
+                          (s[i+2] - '0');
+
+            nums[cnt++] = (s[i] - '0') +
+                          (s[i+1] - '0') +
+                          (s[i+2] - '0');
+        }
+
+        return cnt;
     }
-    return nums;
-  }
+
+    int getBound(const string& s) {
+        int sum = 0;
+
+        for(int i = 0; i < (int)s.size();) {
+            if(isdigit(s[i])) {
+                int j = getNext(s, i);
+                int x = 0;
+
+                for(int k = i; k < j; k++)
+                    x = x * 10 + (s[k] - '0');
+
+                sum += x;
+                i = j;
+            }
+            else {
+                i++;
+            }
+        }
+
+        return sum;
+    }
+
+    bool dfs(int i, int j, int diff) {
+        if(i == n && j == m)
+            return diff == 0;
+
+        size_t idx = ((size_t)i * (m + 1) + j) * width
+                     + diff + offset;
+
+        if(dp[idx] != -1)
+            return dp[idx];
+
+        bool ans = false;
+
+        // Expand digits in s1
+        if(i < n && isdigit(a[i])) {
+            int next = getNext(a, i);
+            int nums[4];
+
+            int cnt = getNums(a, i, next, nums);
+
+            for(int k = 0; k < cnt; k++) {
+                if(dfs(next, j, diff + nums[k])) {
+                    ans = true;
+                    break;
+                }
+            }
+        }
+
+        // Expand digits in s2
+        else if(j < m && isdigit(b[j])) {
+            int next = getNext(b, j);
+            int nums[4];
+
+            int cnt = getNums(b, j, next, nums);
+
+            for(int k = 0; k < cnt; k++) {
+                if(dfs(i, next, diff - nums[k])) {
+                    ans = true;
+                    break;
+                }
+            }
+        }
+
+        // Extra wildcard positions in s1
+        else if(diff > 0) {
+            if(j < m)
+                ans = dfs(i, j + 1, diff - 1);
+        }
+
+        // Extra wildcard positions in s2
+        else if(diff < 0) {
+            if(i < n)
+                ans = dfs(i + 1, j, diff + 1);
+        }
+
+        // Match literal characters
+        else {
+            if(i < n && j < m && a[i] == b[j])
+                ans = dfs(i + 1, j + 1, 0);
+        }
+
+        return dp[idx] = ans;
+    }
+
+public:
+    bool possiblyEquals(string s1, string s2) {
+        a = s1;
+        b = s2;
+
+        n = a.size();
+        m = b.size();
+
+        offset = getBound(a) + getBound(b);
+        width = 2 * offset + 1;
+
+        dp.assign((size_t)(n + 1) * (m + 1) * width, -1);
+
+        return dfs(0, 0, 0);
+    }
 };
